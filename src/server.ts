@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 import { timingSafeEqual } from "node:crypto";
 import { pathToFileURL } from "node:url";
+import { createTrustedProxyResolver } from "./trusted-proxy.js";
 import type { IncomingMessage, Server } from "node:http";
 import { handleBridge } from "./bridge.js";
 import { createRateLimiter, type RateLimiter } from "./rate-limit.js";
@@ -15,6 +16,7 @@ export interface BridgeServerOptions {
   rateWindowMs?: number;
   maxRateLimitKeys?: number;
   rateLimiter?: RateLimiter;
+  trustedProxies?: readonly string[];
   handler?: BridgeHandler;
 }
 
@@ -57,6 +59,7 @@ export function createBridgeServer(options: BridgeServerOptions = {}): Server {
     maxKeys: options.maxRateLimitKeys ?? 10_000
   });
   const handler = options.handler ?? handleBridge;
+  const resolveClientAddress = createTrustedProxyResolver({ trustedProxies: options.trustedProxies });
 
   const server = createServer(async (req, res) => {
     res.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -75,7 +78,7 @@ export function createBridgeServer(options: BridgeServerOptions = {}): Server {
 
     let rate: Awaited<ReturnType<RateLimiter["check"]>>;
     try {
-      rate = await limiter.check(clientKey(req));
+      rate = await limiter.check(resolveClientAddress(req));
     } catch (error) {
       console.error(JSON.stringify({
         event: "rate_limiter_error",
