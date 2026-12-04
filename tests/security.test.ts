@@ -81,3 +81,32 @@ test("rate limiter bounds the number of tracked clients", () => {
   assert.equal(limiter.check("client-a").allowed, true);
   assert.equal(limiter.check("client-b").allowed, false);
 });
+
+
+test("rate limiter enforces its limit under concurrent checks", async () => {
+  const limit = 7;
+  const limiter = createRateLimiter({
+    limit,
+    windowMs: 10_000,
+    now: () => 1_000
+  });
+
+  const results = await Promise.all(
+    Array.from({ length: 100 }, () => Promise.resolve(limiter.check("same-client")))
+  );
+
+  assert.equal(results.filter((result) => result.allowed).length, limit);
+  assert.equal(results.filter((result) => !result.allowed).length, 100 - limit);
+});
+
+test("rate limiter isolates independent clients", () => {
+  const limiter = createRateLimiter({
+    limit: 1,
+    windowMs: 10_000,
+    now: () => 1_000
+  });
+
+  assert.equal(limiter.check("client-a").allowed, true);
+  assert.equal(limiter.check("client-a").allowed, false);
+  assert.equal(limiter.check("client-b").allowed, true);
+});
