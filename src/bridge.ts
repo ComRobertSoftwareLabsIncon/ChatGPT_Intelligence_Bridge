@@ -6,7 +6,12 @@ const MAX_INPUT = 12_000;
 const MAX_LOCAL = 16_000;
 const CLOUD_MARKER = "NEED_CLOUD";
 
-export async function handleBridge(input: BridgeRequest): Promise<BridgeResponse> {
+type CloudFallback = (text: string) => Promise<string>;
+
+export async function handleBridge(
+  input: BridgeRequest,
+  cloudFallback: CloudFallback = askOpenAI
+): Promise<BridgeResponse> {
   const text = input.text.trim();
   const localResult = input.local_result.trim();
 
@@ -27,7 +32,7 @@ export async function handleBridge(input: BridgeRequest): Promise<BridgeResponse
     };
   }
 
-  const answer = await askOpenAI(text);
+  const answer = await cloudFallback(text);
   return {
     ok: true,
     route: "openai",
