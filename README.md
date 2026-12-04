@@ -30,6 +30,8 @@ The Bridge does not open the ChatGPT app. It uses the OpenAI API, billed separat
 - `src/bridge.ts`: local/cloud routing policy.
 - `src/openai.ts`: OpenAI Responses API adapter.
 - `src/types.ts`: request and response contracts.
+- `src/rate-limit.ts`: process-local rate limiter and shared limiter contract.
+- `src/shared-rate-limit.ts`: provider-neutral adapter for atomic shared storage.
 - `config/`: bridge, provider and privacy configuration.
 - `shortcuts/`: action manifest, local prompt and request example.
 
@@ -73,3 +75,25 @@ Insert Shortcuts variables with the variable picker rather than typing their nam
 - It cannot bypass iOS permission prompts or privacy indicators.
 - Do not send passwords, authentication codes, financial secrets or sensitive personal data to the cloud.
 - The server is stateless and does not persist conversation history or log prompt contents.
+
+
+## Shared rate limiting
+
+The default limiter stores counters in process memory and is suitable only for a
+single server process. For multiple instances, inject a shared implementation:
+
+- Implement `AtomicRateLimitStore.increment(key, windowMs)`.
+- The backend operation must atomically increment the counter and establish the
+  expiry on the first write; return `{ count, resetAt }`, where `resetAt` is
+  an absolute Unix timestamp in milliseconds.
+- Do not implement this as separate read, increment and expiry calls: concurrent
+  requests could exceed the configured limit.
+- Use the provider-neutral adapter and inject it through
+  `createBridgeServer({ rateLimiter })`.
+- The adapter hashes the client key before passing it to storage. The storage
+  provider, credentials, connection lifecycle and availability remain the
+  responsibility of the hosting application.
+
+No Redis, database or other storage vendor is bundled or required. If the
+shared store fails, the HTTP service returns a generic 503 response; it does
+not silently fall back to a per-instance limiter.
