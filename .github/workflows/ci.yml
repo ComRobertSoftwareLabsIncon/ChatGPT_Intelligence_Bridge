@@ -22,3 +22,5 @@ jobs:
       - run: npm audit --audit-level=high
       - run: npm test
       - run: npm run build
+      - name: Build OCI container image
+        run: docker build --tag cib:ci .
