@@ -3,7 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import type { IncomingMessage, Server } from "node:http";
 import { handleBridge } from "./bridge.js";
-import { createRateLimiter } from "./rate-limit.js";
+import { createRateLimiter, type RateLimiter } from "./rate-limit.js";
 import { parseBridgeRequest, RequestValidationError } from "./validation.js";
 
 const MAX_BODY_BYTES = 64 * 1024;
@@ -14,6 +14,7 @@ export interface BridgeServerOptions {
   rateLimit?: number;
   rateWindowMs?: number;
   maxRateLimitKeys?: number;
+  rateLimiter?: RateLimiter;
   handler?: BridgeHandler;
 }
 
@@ -25,6 +26,8 @@ function isAuthorized(header: string | undefined, expectedToken: string | undefi
 }
 
 function clientKey(req: IncomingMessage): string {
+  // Deliberately use the socket address. Do not trust forwarded headers unless a
+  // separately configured trusted-proxy boundary has validated them.
   return req.socket.remoteAddress || "unknown";
 }
 
@@ -48,7 +51,7 @@ async function readJsonBody(req: IncomingMessage): Promise<unknown> {
 
 export function createBridgeServer(options: BridgeServerOptions = {}): Server {
   const token = options.token ?? process.env.BRIDGE_TOKEN;
-  const limiter = createRateLimiter({
+  const limiter = options.rateLimiter ?? createRateLimiter({
     limit: options.rateLimit ?? 60,
     windowMs: options.rateWindowMs ?? 60_000,
     maxKeys: options.maxRateLimitKeys ?? 10_000
@@ -70,7 +73,7 @@ export function createBridgeServer(options: BridgeServerOptions = {}): Server {
       return;
     }
 
-    const rate = limiter.check(clientKey(req));
+    const rate = await limiter.check(clientKey(req));
     if (!rate.allowed) {
       res.setHeader("Retry-After", String(rate.retryAfterSeconds));
       res.writeHead(429).end(JSON.stringify({ ok: false, error: "Too many requests" }));
@@ -82,7 +85,8 @@ export function createBridgeServer(options: BridgeServerOptions = {}): Server {
       return;
     }
 
-    if (!req.headers["content-type"]?.toLowerCase().startsWith("application/json")) {
+    const contentType = req.headers["content-type"]?.split(";", 1)[0]?.trim().toLowerCase();
+    if (contentType !== "application/json") {
       res.writeHead(415).end(JSON.stringify({ ok: false, error: "Content-Type must be application/json" }));
       return;
     }
