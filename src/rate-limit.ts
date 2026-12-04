@@ -1,4 +1,4 @@
-interface RateLimitOptions {
+export interface RateLimitOptions {
   limit: number;
   windowMs: number;
   maxKeys?: number;
@@ -15,12 +15,21 @@ export interface RateLimitResult {
   retryAfterSeconds: number;
 }
 
-export function createRateLimiter(options: RateLimitOptions) {
+/**
+ * Implementations may use process-local memory or an atomic shared store.
+ * Shared implementations must apply the increment/check as one atomic operation.
+ */
+export interface RateLimiter {
+  check(key: string): RateLimitResult | Promise<RateLimitResult>;
+}
+
+export function createRateLimiter(options: RateLimitOptions): RateLimiter {
   const { limit, windowMs, maxKeys = 10_000, now = Date.now } = options;
   const entries = new Map<string, WindowEntry>();
   let operations = 0;
 
-  if (!Number.isInteger(limit) || limit < 1 || windowMs < 1 || maxKeys < 1) {
+  if (!Number.isInteger(limit) || limit < 1 || !Number.isFinite(windowMs) || windowMs < 1 ||
+      !Number.isInteger(maxKeys) || maxKeys < 1) {
     throw new Error("invalid rate limiter configuration");
   }
 
