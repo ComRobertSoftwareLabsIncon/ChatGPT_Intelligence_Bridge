@@ -19,6 +19,7 @@ and the cloud fallback adapter on `implementation/v1.0.1-foundation`.
 ## Changes in this review
 
 - The server now accepts a `RateLimiter` dependency whose `check` method may be asynchronous.
+- Added a provider-neutral shared limiter adapter. It hashes client keys before storage and requires a backend-provided atomic increment with first-write expiry.
   This permits a host-specific shared/atomic store without making Redis or another vendor a
   mandatory dependency. The in-memory implementation remains the default for a single process.
 - The JSON media type is checked exactly after removing optional parameters; values such as
@@ -31,8 +32,10 @@ and the cloud fallback adapter on `implementation/v1.0.1-foundation`.
 
 ## Deployment requirements and remaining risks
 
-- The default in-memory limiter is process-local. Multiple server instances must inject a
-  shared implementation that performs increment/check atomically across instances.
+- The default in-memory limiter is process-local. Multiple server instances must inject the
+  `createSharedRateLimiter` adapter with an `AtomicRateLimitStore` implementation that performs
+  increment and first-write expiry atomically across instances. The repository does not bundle
+  or mandate Redis or another storage provider.
 - The current client key is the TCP peer address. Behind a reverse proxy, configure the
   proxy/network so the application receives traffic only from trusted proxy paths. Do not
   blindly trust `X-Forwarded-For`.
