@@ -32,6 +32,7 @@ The Bridge does not open the ChatGPT app. It uses the OpenAI API, billed separat
 - `src/types.ts`: request and response contracts.
 - `src/rate-limit.ts`: process-local rate limiter and shared limiter contract.
 - `src/shared-rate-limit.ts`: provider-neutral adapter for atomic shared storage.
+- `src/trusted-proxy.ts`: explicit trusted-proxy IP/CIDR validation and client address resolution.
 - `config/`: bridge, provider and privacy configuration.
 - `shortcuts/`: action manifest, local prompt and request example.
 
