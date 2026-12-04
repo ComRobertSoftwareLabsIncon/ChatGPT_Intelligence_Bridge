@@ -182,3 +182,25 @@ test("returns 404 for unknown routes", async () => {
     assert.equal(response.status, 404);
   });
 });
+
+
+test("returns a generic 503 when the rate limiter is unavailable", async () => {
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/v1/bridge`, {
+      method: "POST",
+      headers: authHeaders,
+      body: JSON.stringify(validBody)
+    });
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), {
+      ok: false,
+      error: "Service temporarily unavailable"
+    });
+  }, {
+    rateLimiter: {
+      check() {
+        throw new Error("private-shared-store-detail");
+      }
+    }
+  });
+});
