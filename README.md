@@ -122,3 +122,10 @@ chains and chains longer than 20 hops fall back to the TCP peer. Do not add
 client-controlled networks or broad ranges to `trustedProxies`; configure the
 actual proxy egress addresses and ensure the application is not directly
 reachable around that proxy.
+
+
+## Portable container deployment
+
+The repository includes an OCI-compatible multi-stage `Dockerfile` and a deployment contract in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). The image runs as the unprivileged Node.js user, contains only the compiled service, and exposes the host-provided `PORT` (default 3000). Its health check calls `/health`.
+
+This keeps the runtime portable across container-capable hosts. No hosting vendor has been selected and no live service has been deployed. Review the deployment contract before connecting a public hostname, especially its single-instance rate-limit and trusted-proxy requirements.
