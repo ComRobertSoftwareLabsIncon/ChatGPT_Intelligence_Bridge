@@ -24,6 +24,8 @@ and the cloud fallback adapter on `implementation/v1.0.1-foundation`.
 - The JSON media type is checked exactly after removing optional parameters; values such as
   `application/jsonp` are rejected.
 - The in-memory limiter now validates finite window sizes and integer key limits.
+- The HTTP server applies 10-second header, 30-second request, and 5-second keep-alive timeouts.
+- A rate-limiter backend failure now returns a generic 503 response instead of leaving the request unresolved.
 - CI now uses the committed lockfile with `npm ci` and has read-only repository contents permission.
 - Rate-limit tests cover concurrent checks and isolation between client keys.
 
@@ -38,8 +40,8 @@ and the cloud fallback adapter on `implementation/v1.0.1-foundation`.
   configure TLS itself.
 - Store `BRIDGE_TOKEN` and `OPENAI_API_KEY` in the host's secret manager; rotate them if
   exposed. Never commit live credentials or place them in Shortcut URLs.
-- Apply platform-level connection, header, and request timeouts and an overall concurrency
-  limit before public deployment.
+- Apply platform-level connection limits and an overall concurrency limit before public deployment;
+  application-level HTTP timeouts do not replace edge/proxy connection controls.
 - The health endpoint is intentionally unauthenticated and returns only service status.
 - A successful source review and CI run are not a penetration test or a production security
   certification.
