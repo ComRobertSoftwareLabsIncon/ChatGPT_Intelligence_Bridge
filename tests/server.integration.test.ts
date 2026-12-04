@@ -147,7 +147,7 @@ test("supports an asynchronous shared rate limiter", async () => {
     });
     assert.equal(response.status, 429);
     assert.equal(response.headers.get("retry-after"), "17");
-    assert.equal(checkedKey, "::ffff:127.0.0.1");
+    assert.equal(checkedKey, "127.0.0.1");
   }, {
     rateLimiter: {
       async check(key) {
