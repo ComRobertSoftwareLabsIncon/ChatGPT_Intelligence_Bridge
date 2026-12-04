@@ -2,7 +2,7 @@
 
 **Review date:** 2026-12-04  
 **Reviewed branch:** `implementation/v1.0.1-foundation`  
-**Reviewed commit:** `73651f37659b764b8d18a5fbeb177909a3edd935`  
+**Reviewed commit:** `e62ca8653c4097dcc2f9b0866eefa23e3e0070d0`  
 **Pull request:** #1 — open, Draft, not merged
 
 ## Verified in CI
@@ -11,10 +11,10 @@ The GitHub Actions push and pull-request workflows completed successfully for th
 
 - `npm ci --no-audit --no-fund`: passed using the committed npm lockfile.
 - `npm audit --audit-level=high`: passed; 0 vulnerabilities reported.
-- `npm test`: 34 tests passed, 0 failed.
+- `npm test`: 37 tests passed, 0 failed.
 - `npm run build`: passed.
 
-CI run: https://github.com/ComRobertSoftwareLabsIncon/ChatGPT_Intelligence_Bridge/actions/runs/47366057599
+CI run: https://github.com/ComRobertSoftwareLabsIncon/ChatGPT_Intelligence_Bridge/actions/runs/47367360133
 
 ## Changes reviewed
 
@@ -30,7 +30,7 @@ CI run: https://github.com/ComRobertSoftwareLabsIncon/ChatGPT_Intelligence_Bridg
 
 This review does not certify production readiness. Before public deployment:
 
-1. Inject a shared, atomic rate limiter when running multiple instances; the default limiter is process-local.
+1. Supply and test a production `AtomicRateLimitStore` implementation when running multiple instances; the generic adapter is present, but no concrete storage backend is bundled.
 2. Restrict traffic to trusted reverse-proxy paths and configure trusted client identity handling; do not blindly trust `X-Forwarded-For`.
 3. Terminate HTTPS at a trusted platform or reverse proxy.
 4. Store and rotate `BRIDGE_TOKEN` and `OPENAI_API_KEY` through a secrets manager.
