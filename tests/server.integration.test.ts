@@ -204,3 +204,45 @@ test("returns a generic 503 when the rate limiter is unavailable", async () => {
     }
   });
 });
+
+test("ignores spoofed X-Forwarded-For from an untrusted peer", async () => {
+  let checkedKey = "";
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/v1/bridge`, {
+      method: "POST",
+      headers: { ...authHeaders, "x-forwarded-for": "198.51.100.77" },
+      body: JSON.stringify(validBody)
+    });
+    assert.equal(response.status, 429);
+    assert.equal(checkedKey, "127.0.0.1");
+  }, {
+    trustedProxies: ["192.0.2.0/24"],
+    rateLimiter: {
+      check(key) {
+        checkedKey = key;
+        return { allowed: false, retryAfterSeconds: 1 };
+      }
+    }
+  });
+});
+
+test("uses X-Forwarded-For only when the TCP peer is a trusted proxy", async () => {
+  let checkedKey = "";
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/v1/bridge`, {
+      method: "POST",
+      headers: { ...authHeaders, "x-forwarded-for": "198.51.100.77" },
+      body: JSON.stringify(validBody)
+    });
+    assert.equal(response.status, 429);
+    assert.equal(checkedKey, "198.51.100.77");
+  }, {
+    trustedProxies: ["127.0.0.1/32"],
+    rateLimiter: {
+      check(key) {
+        checkedKey = key;
+        return { allowed: false, retryAfterSeconds: 1 };
+      }
+    }
+  });
+});
