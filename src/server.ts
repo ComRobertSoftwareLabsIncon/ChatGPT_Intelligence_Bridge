@@ -58,7 +58,7 @@ export function createBridgeServer(options: BridgeServerOptions = {}): Server {
   });
   const handler = options.handler ?? handleBridge;
 
-  return createServer(async (req, res) => {
+  const server = createServer(async (req, res) => {
     res.setHeader("Content-Type", "application/json; charset=utf-8");
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("X-Content-Type-Options", "nosniff");
@@ -73,7 +73,18 @@ export function createBridgeServer(options: BridgeServerOptions = {}): Server {
       return;
     }
 
-    const rate = await limiter.check(clientKey(req));
+    let rate: Awaited<ReturnType<RateLimiter["check"]>>;
+    try {
+      rate = await limiter.check(clientKey(req));
+    } catch (error) {
+      console.error(JSON.stringify({
+        event: "rate_limiter_error",
+        error_type: error instanceof Error ? error.name : "UnknownError"
+      }));
+      res.writeHead(503).end(JSON.stringify({ ok: false, error: "Service temporarily unavailable" }));
+      return;
+    }
+
     if (!rate.allowed) {
       res.setHeader("Retry-After", String(rate.retryAfterSeconds));
       res.writeHead(429).end(JSON.stringify({ ok: false, error: "Too many requests" }));
@@ -109,6 +120,12 @@ export function createBridgeServer(options: BridgeServerOptions = {}): Server {
       res.writeHead(502).end(JSON.stringify({ ok: false, error: "Bridge request failed" }));
     }
   });
+
+  // Bound slow header/body delivery at the HTTP server boundary.
+  server.headersTimeout = 10_000;
+  server.requestTimeout = 30_000;
+  server.keepAliveTimeout = 5_000;
+  return server;
 }
 
 const isDirectExecution = process.argv[1] &&
