@@ -24,6 +24,8 @@ and the cloud fallback adapter on `implementation/v1.0.1-foundation`.
 - The JSON media type is checked exactly after removing optional parameters; values such as
   `application/jsonp` are rejected.
 - The in-memory limiter now validates finite window sizes and integer key limits.
+- CI now uses the committed lockfile with `npm ci` and has read-only repository contents permission.
+- Rate-limit tests cover concurrent checks and isolation between client keys.
 
 ## Deployment requirements and remaining risks
 
