@@ -97,3 +97,27 @@ single server process. For multiple instances, inject a shared implementation:
 No Redis, database or other storage vendor is bundled or required. If the
 shared store fails, the HTTP service returns a generic 503 response; it does
 not silently fall back to a per-instance limiter.
+
+
+## Trusted reverse proxies
+
+By default, the service uses the TCP peer address for rate-limit identity and
+ignores `X-Forwarded-For`. This prevents arbitrary clients from choosing their
+own rate-limit identity.
+
+If the service is reachable only through a reverse proxy, explicitly configure
+the proxy's exact IP addresses or CIDR ranges when creating the server:
+
+```ts
+const server = createBridgeServer({
+  trustedProxies: ["10.20.0.10/32", "2001:db8:1234::/48"]
+});
+```
+
+Only requests whose direct TCP peer matches this allow-list can use
+`X-Forwarded-For`. The service walks the forwarded chain from right to left,
+skipping trusted proxy hops and selecting the first untrusted address. Invalid
+chains and chains longer than 20 hops fall back to the TCP peer. Do not add
+client-controlled networks or broad ranges to `trustedProxies`; configure the
+actual proxy egress addresses and ensure the application is not directly
+reachable around that proxy.
