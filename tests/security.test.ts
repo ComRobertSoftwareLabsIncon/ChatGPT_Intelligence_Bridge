@@ -110,3 +110,65 @@ test("rate limiter isolates independent clients", () => {
   assert.equal(limiter.check("client-a").allowed, false);
   assert.equal(limiter.check("client-b").allowed, true);
 });
+
+
+import { createSharedRateLimiter } from "../src/shared-rate-limit.js";
+
+test("shared rate limiter hashes client keys and enforces the atomic count", async () => {
+  const records = new Map<string, { count: number; resetAt: number }>();
+  const receivedKeys: string[] = [];
+  const limiter = createSharedRateLimiter({
+    limit: 2,
+    windowMs: 10_000,
+    namespace: "test-bridge",
+    now: () => 1_000,
+    store: {
+      async increment(key, windowMs) {
+        receivedKeys.push(key);
+        const current = records.get(key) ?? { count: 0, resetAt: 11_000 };
+        current.count += 1;
+        current.resetAt = Math.max(current.resetAt, 1_000 + windowMs);
+        records.set(key, current);
+        return current;
+      }
+    }
+  });
+
+  assert.deepEqual(await limiter.check("192.0.2.10"), {
+    allowed: true,
+    retryAfterSeconds: 0
+  });
+  assert.deepEqual(await limiter.check("192.0.2.10"), {
+    allowed: true,
+    retryAfterSeconds: 0
+  });
+  assert.deepEqual(await limiter.check("192.0.2.10"), {
+    allowed: false,
+    retryAfterSeconds: 10
+  });
+  assert.equal(receivedKeys.length, 3);
+  assert.ok(receivedKeys.every((key) => /^[a-f0-9]{64}$/.test(key)));
+  assert.ok(receivedKeys.every((key) => key !== "192.0.2.10"));
+});
+
+test("shared rate limiter rejects invalid backend results", async () => {
+  const limiter = createSharedRateLimiter({
+    limit: 2,
+    windowMs: 10_000,
+    store: {
+      async increment() {
+        return { count: Number.NaN, resetAt: 10_000 };
+      }
+    }
+  });
+
+  await assert.rejects(() => limiter.check("client-a"), /invalid result/);
+});
+
+test("shared rate limiter validates its configuration", () => {
+  assert.throws(() => createSharedRateLimiter({
+    limit: 0,
+    windowMs: 10_000,
+    store: { async increment() { return { count: 1, resetAt: 10_000 }; } }
+  }), /invalid shared rate limiter configuration/);
+});
