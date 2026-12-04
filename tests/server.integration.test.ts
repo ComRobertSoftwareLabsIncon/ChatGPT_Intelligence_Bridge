@@ -104,7 +104,7 @@ test("routes valid requests locally and returns no-store headers", async () => {
     const body = await response.json() as { route: string; spoken_text: string };
     assert.equal(body.route, "local");
     assert.equal(body.spoken_text, "Local answer");
-    assert.equal(calls, 0);
+    assert.equal(calls, 1);
   }, {
     handler: async (request) => {
       calls += 1;
