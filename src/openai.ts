@@ -10,12 +10,19 @@ type ResponsesApiResult = {
   output_text?: string;
 };
 
-export async function askOpenAI(userText: string): Promise<string> {
-  const apiKey = process.env.OPENAI_API_KEY;
+export interface OpenAIOptions {
+  apiKey?: string;
+  model?: string;
+  fetcher?: typeof fetch;
+  timeoutMs?: number;
+}
+
+export async function askOpenAI(userText: string, options: OpenAIOptions = {}): Promise<string> {
+  const apiKey = options.apiKey ?? process.env.OPENAI_API_KEY;
   if (!apiKey) throw new Error("Cloud fallback is not configured");
 
   const payload: OpenAIResponsesPayload = {
-    model: process.env.OPENAI_MODEL || "gpt-6-luna",
+    model: options.model ?? process.env.OPENAI_MODEL ?? "gpt-6-luna",
     max_output_tokens: 700,
     input: [
       {
@@ -26,16 +33,17 @@ export async function askOpenAI(userText: string): Promise<string> {
     ]
   };
 
+  const fetcher = options.fetcher ?? fetch;
   let response: Response;
   try {
-    response = await fetch(OPENAI_URL, {
+    response = await fetcher(OPENAI_URL, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json"
       },
       body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(25_000)
+      signal: AbortSignal.timeout(options.timeoutMs ?? 25_000)
     });
   } catch {
     throw new Error("Cloud provider is temporarily unavailable");
