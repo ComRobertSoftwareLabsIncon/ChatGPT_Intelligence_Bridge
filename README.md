@@ -40,13 +40,15 @@ The Bridge does not open the ChatGPT app. It uses the OpenAI API, billed separat
 - `OPENAI_API_KEY` and `BRIDGE_TOKEN` configured as host-side secrets
 - Optional `OPENAI_MODEL` and host-provided `PORT`
 
-Run:
+Run from the repository root:
 
 ```bash
-npm install
+npm ci
 npm run build
 npm start
 ```
+
+`package-lock.json` is committed and must be kept in sync with `package.json`. Use `npm ci` for clean, repeatable installs in CI and deployments; it installs the exact dependency tree recorded in the lockfile and fails if the manifest and lockfile disagree. Use `npm install` only when intentionally changing dependencies, then commit both `package.json` and the regenerated `package-lock.json` together.
 
 Never commit secrets or place them in Shortcut URLs. Keep `OPENAI_API_KEY` on the server and the separate `BRIDGE_TOKEN` in the Shortcut's Authorization header.
 
