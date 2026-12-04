@@ -61,7 +61,7 @@ test("rejects unsupported content types", async () => {
   await withServer(async (baseUrl) => {
     const response = await fetch(`${baseUrl}/v1/bridge`, {
       method: "POST",
-      headers: { authorization: `Bearer ${TOKEN}`, "content-type": "text/plain" },
+      headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/jsonp" },
       body: "not-json"
     });
     assert.equal(response.status, 415);
@@ -134,6 +134,27 @@ test("rate limits repeated requests from the same client", async () => {
   }, {
     rateLimit: 2,
     rateWindowMs: 60_000
+  });
+});
+
+test("supports an asynchronous shared rate limiter", async () => {
+  let checkedKey = "";
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/v1/bridge`, {
+      method: "POST",
+      headers: authHeaders,
+      body: JSON.stringify(validBody)
+    });
+    assert.equal(response.status, 429);
+    assert.equal(response.headers.get("retry-after"), "17");
+    assert.equal(checkedKey, "::ffff:127.0.0.1");
+  }, {
+    rateLimiter: {
+      async check(key) {
+        checkedKey = key;
+        return { allowed: false, retryAfterSeconds: 17 };
+      }
+    }
   });
 });
 
