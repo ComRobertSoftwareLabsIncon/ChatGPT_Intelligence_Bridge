@@ -1,2 +1,73 @@
-# ChatGPT_Intelligence_Bridge
-ChatGPT integration Apple Intelligence &amp; Siri. 
+# ChatGPT Intelligence Bridge — v1.0.0
+
+Robert Software Labs  
+Runtime: iPhone Apple Shortcuts + HTTPS TypeScript service  
+Strategy: Hybrid (on-device model first, ChatGPT API only when needed)  
+Output: Siri speaks the final answer
+
+## Platform boundary
+
+Apple Shortcuts does not execute TypeScript directly. The iPhone Shortcut calls this TypeScript service over HTTPS, so the service must run on a Node.js host.
+
+The JSON files in `shortcuts/` are manifests and build instructions, not importable `.shortcut` files. iOS has no supported universal JSON-to-Shortcut importer.
+
+The on-device Qwen / Apple Intelligence step runs inside Shortcuts using a model action exposed by iOS. Only a result beginning with `NEED_CLOUD` triggers the OpenAI API fallback.
+
+## Request flow
+
+1. Siri starts the Shortcut and dictates the request.
+2. Shortcuts invokes **Use Model**, selecting Qwen if available or another on-device model exposed by iOS.
+3. The model answers locally where possible; when remote information or stronger cloud reasoning is required, it begins with `NEED_CLOUD`.
+4. Shortcuts sends `text` and `local_result` to `POST /v1/bridge`.
+5. The service returns the local answer or calls OpenAI's Responses API.
+6. Shortcuts extracts `spoken_text` and invokes **Speak Text**.
+
+The Bridge does not open the ChatGPT app. It uses the OpenAI API, billed separately from a ChatGPT subscription.
+
+## Project layout
+
+- `src/server.ts`: dependency-free Node.js HTTP service.
+- `src/bridge.ts`: local/cloud routing policy.
+- `src/openai.ts`: OpenAI Responses API adapter.
+- `src/types.ts`: request and response contracts.
+- `config/`: bridge, provider and privacy configuration.
+- `shortcuts/`: action manifest, local prompt and request example.
+
+## Requirements and deployment
+
+- Node.js 20+
+- HTTPS hosting
+- `OPENAI_API_KEY` and `BRIDGE_TOKEN` configured as host-side secrets
+- Optional `OPENAI_MODEL` and host-provided `PORT`
+
+Run:
+
+```bash
+npm install
+npm run build
+npm start
+```
+
+Never commit secrets or place them in Shortcut URLs. Keep `OPENAI_API_KEY` on the server and the separate `BRIDGE_TOKEN` in the Shortcut's Authorization header.
+
+## Build the Shortcut on iPhone
+
+Create a Shortcut named **ChatGPT Intelligence Bridge**:
+
+1. **Dictate Text** → save as `UserRequest`.
+2. **Use Model** → select Qwen if available, otherwise an iOS-exposed on-device model; use `shortcuts/local-model-prompt.txt` and save as `LocalResult`.
+3. **Get Contents of URL** → POST to `https://YOUR-HOST.example/v1/bridge`, with JSON body keys `text`, `local_result`, and `session_id`; set `Content-Type: application/json` and `Authorization: Bearer YOUR_BRIDGE_TOKEN`.
+4. Extract `spoken_text` from the response.
+5. **Speak Text** using that value.
+
+Insert Shortcuts variables with the variable picker rather than typing their names as literal strings. Siri confirmations and privacy prompts remain controlled by iOS.
+
+## Behaviour and limitations
+
+- A normal local answer is returned without calling OpenAI.
+- Only the `NEED_CLOUD` prefix triggers cloud fallback.
+- The service uses `/v1/responses`.
+- It does not call private Siri or Apple Intelligence frameworks.
+- It cannot bypass iOS permission prompts or privacy indicators.
+- Do not send passwords, authentication codes, financial secrets or sensitive personal data to the cloud.
+- The server is stateless and does not persist conversation history or log prompt contents.
