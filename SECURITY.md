@@ -19,6 +19,8 @@ and the cloud fallback adapter on `implementation/v1.0.1-foundation`.
 ## Changes in this review
 
 - The server now accepts a `RateLimiter` dependency whose `check` method may be asynchronous.
+- Trusted reverse-proxy handling is opt-in through `trustedProxies`; untrusted forwarded
+  headers cannot override the TCP peer used for rate limiting.
 - Added a provider-neutral shared limiter adapter. It hashes client keys before storage and requires a backend-provided atomic increment with first-write expiry.
   This permits a host-specific shared/atomic store without making Redis or another vendor a
   mandatory dependency. The in-memory implementation remains the default for a single process.
@@ -36,9 +38,11 @@ and the cloud fallback adapter on `implementation/v1.0.1-foundation`.
   `createSharedRateLimiter` adapter with an `AtomicRateLimitStore` implementation that performs
   increment and first-write expiry atomically across instances. The repository does not bundle
   or mandate Redis or another storage provider.
-- The current client key is the TCP peer address. Behind a reverse proxy, configure the
-  proxy/network so the application receives traffic only from trusted proxy paths. Do not
-  blindly trust `X-Forwarded-For`.
+- Rate-limit identity uses the TCP peer address by default; `X-Forwarded-For` is ignored.
+  The optional `trustedProxies` allow-list accepts exact IPs/CIDRs. Forwarded chains are
+  considered only when the direct TCP peer is trusted, are traversed right-to-left, and
+  fall back to the TCP peer when malformed or longer than 20 hops. Configure only actual
+  proxy egress addresses and prevent direct access that bypasses the proxy.
 - Terminate HTTPS at a trusted hosting platform or reverse proxy. This Node server does not
   configure TLS itself.
 - Store `BRIDGE_TOKEN` and `OPENAI_API_KEY` in the host's secret manager; rotate them if
