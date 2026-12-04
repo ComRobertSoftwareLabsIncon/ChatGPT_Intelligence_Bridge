@@ -1,0 +1,14 @@
+{
+  "name": "ChatGPT Intelligence Bridge",
+  "invocation": "Siri",
+  "platform": "iOS Shortcuts",
+  "is_importable_shortcut": false,
+  "steps": [
+    {"index":1,"action":"Dictate Text","output_variable":"UserRequest"},
+    {"index":2,"action":"Use Model","model_selection":"Qwen if available; otherwise an iOS-exposed on-device model","prompt_file":"local-model-prompt.txt","output_variable":"LocalResult"},
+    {"index":3,"action":"Get Contents of URL","method":"POST","url":"https://YOUR-HOST.example/v1/bridge","headers":{"Content-Type":"application/json","Authorization":"Bearer YOUR_BRIDGE_TOKEN"},"json_body":{"text":"UserRequest variable","local_result":"LocalResult variable","session_id":"YOUR_RANDOM_SHORTCUT_SESSION_ID"},"output_variable":"BridgeResponse"},
+    {"index":4,"action":"Get Dictionary Value","dictionary":"BridgeResponse","key":"spoken_text","output_variable":"SpokenText"},
+    {"index":5,"action":"Speak Text","input_variable":"SpokenText"}
+  ],
+  "notes":["Use Shortcuts variable insertion, not literal variable-name strings.","Set the Bridge URL and token after deployment.","iOS may show model, network, or privacy confirmations.","Use Model labels and model choices vary by iOS version and device."]
+}
