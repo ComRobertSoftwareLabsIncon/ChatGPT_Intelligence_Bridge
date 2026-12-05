@@ -1,0 +1,20 @@
+{
+  "name": "ChatGPT Intelligence Bridge",
+  "version": "1.0.1",
+  "owner": "Robert Software Labs",
+  "runtime": "apple-shortcuts-on-device",
+  "strategy": "local_first",
+  "execution_order": [
+    "iphone_on_device_model",
+    "siri_speak_text"
+  ],
+  "cloud_fallback": {
+    "enabled_by_default": false,
+    "requires_explicit_future_opt_in": true
+  },
+  "response_channel": "siri_speak_text",
+  "session_storage": "none",
+  "network_requests_by_default": 0,
+  "max_input_characters": 12000,
+  "max_local_result_characters": 16000
+}

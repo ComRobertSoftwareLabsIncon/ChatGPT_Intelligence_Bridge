@@ -1,0 +1,32 @@
+{
+  "version": "1.1",
+  "default_mode": "on_device_only",
+  "principles": [
+    "local_first",
+    "data_minimisation",
+    "no_prompt_logging",
+    "no_network_by_default",
+    "no_secrets_on_device"
+  ],
+  "cloud_transfer": {
+    "enabled_by_default": false,
+    "requires_explicit_future_opt_in": true,
+    "default_payload_fields": [],
+    "excluded_fields": [
+      "device_identifiers",
+      "contacts",
+      "location",
+      "files",
+      "credentials"
+    ]
+  },
+  "retention": {
+    "request_body": "not_persisted_by_cib",
+    "application_logs": "not_applicable_to_local_shortcut"
+  },
+  "user_controls": {
+    "cloud_fallback": "not_configured_in_default_shortcut",
+    "model_selection": "controlled_by_user_in_apple_shortcuts",
+    "siri_prompts_and_permissions": "controlled_by_ios"
+  }
+}

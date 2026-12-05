@@ -1,0 +1,26 @@
+name: CIB CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [implementation/v1.0.1-foundation]
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm audit --audit-level=high
+      - run: npm test
+      - run: npm run build
+      - name: Build OCI container image
+        run: docker build --tag cib:ci .

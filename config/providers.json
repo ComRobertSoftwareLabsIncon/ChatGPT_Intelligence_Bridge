@@ -1,0 +1,23 @@
+{
+  "default_provider": {
+    "id": "apple-on-device",
+    "type": "shortcuts-use-model",
+    "priority": 1,
+    "execution_location": "iphone",
+    "enabled": true,
+    "role": "default_local_inference",
+    "network_required": false,
+    "notes": "Select the On-Device option in the iOS Shortcuts Use Model action."
+  },
+  "optional_providers": [
+    {
+      "id": "openai-responses",
+      "type": "https",
+      "execution_location": "optional_external_service",
+      "enabled": false,
+      "requires_explicit_opt_in": true,
+      "secret_env": "OPENAI_API_KEY",
+      "notes": "Not used by the default iPhone Shortcut. Enabling this provider may incur separate API charges and requires a hosted service."
+    }
+  ]
+}

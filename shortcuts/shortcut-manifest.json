@@ -1,0 +1,47 @@
+{
+  "name": "ChatGPT Intelligence Bridge",
+  "invocation": "Siri",
+  "platform": "iOS Shortcuts",
+  "is_importable_shortcut": false,
+  "default_mode": "on_device_only",
+  "steps": [
+    {
+      "index": 1,
+      "action": "Dictate Text",
+      "output_variable": "UserRequest"
+    },
+    {
+      "index": 2,
+      "action": "Use Model",
+      "model_selection": "On-Device",
+      "prompt_file": "local-model-prompt.txt",
+      "input_variable": "UserRequest",
+      "output_variable": "LocalResult"
+    },
+    {
+      "index": 3,
+      "action": "If",
+      "condition": "LocalResult begins with NEED_CLOUD",
+      "then": [
+        {
+          "action": "Speak Text",
+          "text": "Não consigo concluir essa solicitação apenas com o processamento local. Nenhum serviço externo foi chamado."
+        }
+      ],
+      "otherwise": [
+        {
+          "action": "Speak Text",
+          "input_variable": "LocalResult"
+        }
+      ]
+    }
+  ],
+  "network_requests": 0,
+  "notes": [
+    "This default Shortcut does not require a server, API key, account token, or hosting provider.",
+    "Select the On-Device option in the Use Model action; do not select a cloud or extension model for the no-cost default path.",
+    "Use Shortcuts variable insertion, not literal variable-name strings.",
+    "If On-Device is not available in the model picker, do not silently replace it with a cloud model.",
+    "This JSON is a build manifest, not an importable Apple Shortcut file."
+  ]
+}
