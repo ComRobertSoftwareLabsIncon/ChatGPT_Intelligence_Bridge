@@ -1,9 +1,10 @@
-# CIB deployment contract
+# Optional CIB server deployment
 
-This document defines the portable container contract for the ChatGPT Intelligence
-Bridge. It does not select a hosting vendor or deploy the service.
+**The default CIB does not require a server deployment.** The iPhone Shortcut runs the selected on-device model and speaks its result directly through Siri. Do not create a hosting account, configure a domain, or add API credentials for the default workflow.
 
-## Runtime
+This document applies only if a future version explicitly enables a remote provider.
+
+## Optional runtime
 
 - OCI-compatible container built from the repository's `Dockerfile`.
 - Node.js 22 runtime.
@@ -11,50 +12,26 @@ Bridge. It does not select a hosting vendor or deploy the service.
 - Start command: `node dist/server.js`.
 - Health check: `GET /health`.
 - Bridge endpoint: `POST /v1/bridge`.
-- The hosting platform must terminate HTTPS before public traffic reaches the service.
+- Public traffic requires HTTPS termination.
 
-## Required environment
-
-Configure these values in the hosting platform's secret/environment settings:
+## Optional environment
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
-| `BRIDGE_TOKEN` | Yes | High-entropy bearer token used by the iPhone Shortcut |
-| `OPENAI_API_KEY` | Only when cloud fallback is enabled | Server-side OpenAI API credential |
-| `PORT` | No | Port supplied by the host; defaults to 3000 |
+| `BRIDGE_TOKEN` | Yes, for a deployed endpoint | Bearer token for an explicitly configured remote client |
+| `OPENAI_API_KEY` | Only if OpenAI fallback is explicitly enabled | Server-side OpenAI API credential |
+| `PORT` | No | Port supplied by the host; defaults to `3000` |
 | `OPENAI_MODEL` | No | Overrides the code's default model identifier |
 
-Never put either secret in the image, repository, build arguments, client-side configuration,
-Shortcut URL, or logs. `BRIDGE_TOKEN` and `OPENAI_API_KEY` are separate credentials.
+Never put secrets in the repository, container image, build arguments, client-side configuration, Shortcut URL, or logs. API usage is billed separately from a ChatGPT subscription.
 
-## Safe initial deployment profile
+## Security requirements before any deployment
 
-1. Use one service instance while the default in-memory rate limiter is active.
-2. Keep the service private until HTTPS, secrets, and proxy identity are configured.
-3. Set platform request/body limits and concurrency limits at the edge.
-4. Confirm `GET /health` succeeds over the platform's HTTPS URL.
-5. Send a local-only test request before enabling cloud fallback.
-6. Enable cloud fallback only after the server-side API key and model access are verified.
+1. Keep the service private until HTTPS, secrets, and proxy identity are configured.
+2. Confirm `GET /health` over the platform's HTTPS URL.
+3. Keep the default in-memory rate limiter to one service process, or inject a shared atomic store before scaling.
+4. Configure exact trusted proxy IP/CIDR ranges; do not trust arbitrary forwarded headers.
+5. Verify provider request limits, concurrency limits, secret handling, and log retention.
+6. Test with non-sensitive data before enabling any cloud provider.
 
-Do not scale to multiple instances until a shared `AtomicRateLimitStore` implementation is
-injected through `createSharedRateLimiter`. The store must provide an atomic increment and
-first-write expiry across every instance. The repository intentionally does not select a
-storage vendor.
-
-## Reverse-proxy identity
-
-The server ignores `X-Forwarded-For` unless the direct TCP peer matches the configured
-`trustedProxies` IP/CIDR allow-list. Obtain the exact proxy egress addresses from the chosen
-hosting provider's current documentation before setting this option. Do not guess, use
-client-controlled ranges, or trust all forwarded headers.
-
-A hosting platform that hides its proxy addresses may require a different provider-supported
-client-IP mechanism or an edge rate limiter. Until that is resolved, the in-process limiter
-may see all requests as coming from the same proxy address.
-
-## Not yet production-certified
-
-The container definition makes builds portable; it does not itself complete production
-security review. Before public release, validate the chosen provider's HTTPS termination,
-proxy behavior, request/concurrency limits, secret handling, log retention, health checks,
-and rate-limit behavior. A successful CI run is not a penetration test.
+No hosting vendor is selected. No live service is deployed. Deployment is not part of the default CIB setup and should not be undertaken unless a concrete feature requires it.
