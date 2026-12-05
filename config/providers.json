@@ -1,1 +1,23 @@
-{"providers":[{"id":"qwen-on-device","type":"shortcuts-use-model","priority":1,"execution_location":"iphone","enabled":true,"role":"local_first","notes":"Selected in the iOS Shortcuts Use Model action when exposed by the device."},{"id":"apple-intelligence","type":"shortcuts-use-model","priority":2,"execution_location":"iphone","enabled":true,"role":"on_device_or_system_model_fallback","notes":"Use only if available in the device's Shortcuts model picker."},{"id":"openai-responses","type":"https","priority":3,"execution_location":"bridge-server","endpoint":"https://api.openai.com/v1/responses","enabled":true,"role":"cloud_fallback","secret_env":"OPENAI_API_KEY"}]}
+{
+  "default_provider": {
+    "id": "apple-on-device",
+    "type": "shortcuts-use-model",
+    "priority": 1,
+    "execution_location": "iphone",
+    "enabled": true,
+    "role": "default_local_inference",
+    "network_required": false,
+    "notes": "Select the On-Device option in the iOS Shortcuts Use Model action."
+  },
+  "optional_providers": [
+    {
+      "id": "openai-responses",
+      "type": "https",
+      "execution_location": "optional_external_service",
+      "enabled": false,
+      "requires_explicit_opt_in": true,
+      "secret_env": "OPENAI_API_KEY",
+      "notes": "Not used by the default iPhone Shortcut. Enabling this provider may incur separate API charges and requires a hosted service."
+    }
+  ]
+}
