@@ -77,37 +77,23 @@ Insert Shortcuts variables with the variable picker rather than typing their nam
 - Do not send passwords, authentication codes, financial secrets or sensitive personal data to the cloud.
 - The server is stateless and does not persist conversation history or log prompt contents.
 
-
 ## Shared rate limiting
 
-The default limiter stores counters in process memory and is suitable only for a
-single server process. For multiple instances, inject a shared implementation:
+The default limiter stores counters in process memory and is suitable only for a single server process. For multiple instances, inject a shared implementation:
 
 - Implement `AtomicRateLimitStore.increment(key, windowMs)`.
-- The backend operation must atomically increment the counter and establish the
-  expiry on the first write; return `{ count, resetAt }`, where `resetAt` is
-  an absolute Unix timestamp in milliseconds.
-- Do not implement this as separate read, increment and expiry calls: concurrent
-  requests could exceed the configured limit.
-- Use the provider-neutral adapter and inject it through
-  `createBridgeServer({ rateLimiter })`.
-- The adapter hashes the client key before passing it to storage. The storage
-  provider, credentials, connection lifecycle and availability remain the
-  responsibility of the hosting application.
+- The backend operation must atomically increment the counter and establish the expiry on the first write; return `{ count, resetAt }`, where `resetAt` is an absolute Unix timestamp in milliseconds.
+- Do not implement this as separate read, increment and expiry calls: concurrent requests could exceed the configured limit.
+- Use the provider-neutral adapter and inject it through `createBridgeServer({ rateLimiter })`.
+- The adapter hashes the client key before passing it to storage. The storage provider, credentials, connection lifecycle and availability remain the responsibility of the hosting application.
 
-No Redis, database or other storage vendor is bundled or required. If the
-shared store fails, the HTTP service returns a generic 503 response; it does
-not silently fall back to a per-instance limiter.
-
+No Redis, database or other storage vendor is bundled or required. If the shared store fails, the HTTP service returns a generic 503 response; it does not silently fall back to a per-instance limiter.
 
 ## Trusted reverse proxies
 
-By default, the service uses the TCP peer address for rate-limit identity and
-ignores `X-Forwarded-For`. This prevents arbitrary clients from choosing their
-own rate-limit identity.
+By default, the service uses the TCP peer address for rate-limit identity and ignores `X-Forwarded-For`. This prevents arbitrary clients from choosing their own rate-limit identity.
 
-If the service is reachable only through a reverse proxy, explicitly configure
-the proxy's exact IP addresses or CIDR ranges when creating the server:
+If the service is reachable only through a reverse proxy, explicitly configure the proxy's exact IP addresses or CIDR ranges when creating the server:
 
 ```ts
 const server = createBridgeServer({
@@ -115,17 +101,14 @@ const server = createBridgeServer({
 });
 ```
 
-Only requests whose direct TCP peer matches this allow-list can use
-`X-Forwarded-For`. The service walks the forwarded chain from right to left,
-skipping trusted proxy hops and selecting the first untrusted address. Invalid
-chains and chains longer than 20 hops fall back to the TCP peer. Do not add
-client-controlled networks or broad ranges to `trustedProxies`; configure the
-actual proxy egress addresses and ensure the application is not directly
-reachable around that proxy.
-
+Only requests whose direct TCP peer matches this allow-list can use `X-Forwarded-For`. The service walks the forwarded chain from right to left, skipping trusted proxy hops and selecting the first untrusted address. Invalid chains and chains longer than 20 hops fall back to the TCP peer. Do not add client-controlled networks or broad ranges to `trustedProxies`; configure the actual proxy egress addresses and ensure the application is not directly reachable around that proxy.
 
 ## Portable container deployment
 
 The repository includes an OCI-compatible multi-stage `Dockerfile` and a deployment contract in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). The image runs as the unprivileged Node.js user, contains only the compiled service, and exposes the host-provided `PORT` (default 3000). Its health check calls `/health`.
 
 This keeps the runtime portable across container-capable hosts. No hosting vendor has been selected and no live service has been deployed. Review the deployment contract before connecting a public hostname, especially its single-instance rate-limit and trusted-proxy requirements.
+
+## GitHub Actions runtime assessment
+
+GitHub Actions remains the CIB's CI/build automation environment, not its live HTTPS request server. A workflow-dispatch design would require a separate authentication, request/response, privacy, and retention model. See [docs/GITHUB_ACTIONS_RUNTIME_ASSESSMENT.md](docs/GITHUB_ACTIONS_RUNTIME_ASSESSMENT.md) before considering that alternative.
