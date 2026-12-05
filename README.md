@@ -43,7 +43,7 @@ Create one Shortcut named **ChatGPT Intelligence Bridge** with these actions:
 
 Use the Shortcuts variable picker to insert variables. Do not type variable names as ordinary text.
 
-The complete action sequence is recorded in [shortcuts/shortcut-manifest.json](shortcuts/shortcut-manifest.json). Siri permissions and model availability remain controlled by iOS.
+The complete action sequence is recorded in [shortcuts/shortcut-manifest.json](shortcuts/shortcut-manifest.json). Follow the [iPhone setup guide](docs/IOS_SHORTCUT_SETUP.md) to create it directly on the device. Siri permissions and model availability remain controlled by iOS.
 
 ## Optional remote service
 
