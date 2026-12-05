@@ -1,114 +1,91 @@
-# ChatGPT Intelligence Bridge — v1.0.0
+# ChatGPT Intelligence Bridge — iPhone-first
 
-Robert Software Labs  
-Runtime: iPhone Apple Shortcuts + HTTPS TypeScript service  
-Strategy: Hybrid (on-device model first, ChatGPT API only when needed)  
-Output: Siri speaks the final answer
+Robert Software Labs
 
-## Platform boundary
+**Default runtime:** Apple Shortcuts on iPhone  
+**Default strategy:** on-device first, no network requests  
+**Output:** Siri speaks the answer  
+**Server:** optional; not required for normal use
 
-Apple Shortcuts does not execute TypeScript directly. The iPhone Shortcut calls this TypeScript service over HTTPS, so the service must run on a Node.js host.
+## The simple version
 
-The JSON files in `shortcuts/` are manifests and build instructions, not importable `.shortcut` files. iOS has no supported universal JSON-to-Shortcut importer.
+The default CIB is one iPhone Shortcut. Siri captures the request, the Shortcuts **Use Model** action runs the selected **On-Device** model, and **Speak Text** reads the result.
 
-The on-device Qwen / Apple Intelligence step runs inside Shortcuts using a model action exposed by iOS. Only a result beginning with `NEED_CLOUD` triggers the OpenAI API fallback.
+The default path does not require:
+- A hosting provider, server, domain, or Docker deployment.
+- An OpenAI API key, API billing, or a bridge token.
+- GitHub Actions at runtime.
+- A database, Redis, or conversation-history service.
+- Multiple Shortcuts or separate provider-specific automations.
 
-## Request flow
+The JSON file in `shortcuts/` is a build manifest, not an importable Apple Shortcut file. Apple does not provide a universal JSON-to-Shortcut importer.
 
-1. Siri starts the Shortcut and dictates the request.
-2. Shortcuts invokes **Use Model**, selecting Qwen if available or another on-device model exposed by iOS.
-3. The model answers locally where possible; when remote information or stronger cloud reasoning is required, it begins with `NEED_CLOUD`.
-4. Shortcuts sends `text` and `local_result` to `POST /v1/bridge`.
-5. The service returns the local answer or calls OpenAI's Responses API.
-6. Shortcuts extracts `spoken_text` and invokes **Speak Text**.
+## Default request flow
 
-The Bridge does not open the ChatGPT app. It uses the OpenAI API, billed separately from a ChatGPT subscription.
+1. Siri starts **ChatGPT Intelligence Bridge** and captures the user's request with **Dictate Text**.
+2. **Use Model** is explicitly set to **On-Device**.
+3. The model produces a local answer.
+4. **Speak Text** reads that answer.
+5. If the model returns the `NEED_CLOUD` marker, the Shortcut speaks a short notice that local processing could not complete the request. It does not call a server or silently switch to a cloud model.
 
-## Project layout
+**Important:** Do not replace **On-Device** with a cloud or extension model if the goal is to avoid network use and additional charges. If the On-Device option is unavailable, stop and check device language, region, and Apple Intelligence availability rather than silently selecting another provider.
 
-- `src/server.ts`: dependency-free Node.js HTTP service.
-- `src/bridge.ts`: local/cloud routing policy.
-- `src/openai.ts`: OpenAI Responses API adapter.
-- `src/types.ts`: request and response contracts.
-- `src/rate-limit.ts`: process-local rate limiter and shared limiter contract.
-- `src/shared-rate-limit.ts`: provider-neutral adapter for atomic shared storage.
-- `src/trusted-proxy.ts`: explicit trusted-proxy IP/CIDR validation and client address resolution.
-- `config/`: bridge, provider and privacy configuration.
-- `shortcuts/`: action manifest, local prompt and request example.
+## Build the single Shortcut on iPhone
 
-## Requirements and deployment
+Create one Shortcut named **ChatGPT Intelligence Bridge** with these actions:
 
-- Node.js 20+
-- HTTPS hosting
-- `OPENAI_API_KEY` and `BRIDGE_TOKEN` configured as host-side secrets
-- Optional `OPENAI_MODEL` and host-provided `PORT`
+1. **Dictate Text** — save the result as `UserRequest`.
+2. **Use Model** — choose **On-Device**, pass `UserRequest` as input, and use the instructions in [shortcuts/local-model-prompt.txt](shortcuts/local-model-prompt.txt). Save the result as `LocalResult`.
+3. **If** `LocalResult` begins with `NEED_CLOUD`:
+   - **Speak Text:** "Não consigo concluir essa solicitação apenas com o processamento local. Nenhum serviço externo foi chamado."
+4. **Otherwise:**
+   - **Speak Text** using `LocalResult`.
 
-Run from the repository root:
+Use the Shortcuts variable picker to insert variables. Do not type variable names as ordinary text.
+
+The complete action sequence is recorded in [shortcuts/shortcut-manifest.json](shortcuts/shortcut-manifest.json). Siri permissions and model availability remain controlled by iOS.
+
+## Optional remote service
+
+The TypeScript service remains in this repository for a future, explicitly requested remote-provider integration. It is not part of the default Shortcut and should not be deployed for ordinary local use.
+
+A remote OpenAI fallback requires a separately hosted HTTPS service and an API key. OpenAI API usage is billed separately from a ChatGPT subscription. The default configuration disables optional providers; see [config/providers.json](config/providers.json), [config/bridge.config.json](config/bridge.config.json), and [config/privacy.policy.json](config/privacy.policy.json).
+
+Do not create hosting accounts, API keys, tokens, or paid services just to use the default CIB.
+
+If the optional TypeScript service is developed or tested, use:
 
 ```bash
 npm ci
+npm test
 npm run build
-npm start
 ```
 
-`package-lock.json` is committed and must be kept in sync with `package.json`. Use `npm ci` for clean, repeatable installs in CI and deployments; it installs the exact dependency tree recorded in the lockfile and fails if the manifest and lockfile disagree. Use `npm install` only when intentionally changing dependencies, then commit both `package.json` and the regenerated `package-lock.json` together.
+The repository's GitHub Actions workflow runs CI only. It is not the runtime for Siri requests. See [docs/GITHUB_ACTIONS_RUNTIME_ASSESSMENT.md](docs/GITHUB_ACTIONS_RUNTIME_ASSESSMENT.md).
 
-Never commit secrets or place them in Shortcut URLs. Keep `OPENAI_API_KEY` on the server and the separate `BRIDGE_TOKEN` in the Shortcut's Authorization header.
+## Project layout
 
-## Build the Shortcut on iPhone
+- `shortcuts/shortcut-manifest.json`: single local-only Shortcut action manifest.
+- `shortcuts/local-model-prompt.txt`: local model instructions.
+- `config/bridge.config.json`: default local runtime configuration.
+- `config/providers.json`: default and optional provider policy.
+- `config/privacy.policy.json`: local-first privacy defaults.
+- `src/`: optional TypeScript HTTP bridge and remote provider adapter.
+- `tests/`: automated tests for the optional TypeScript service.
+- `docs/DEPLOYMENT.md`: optional server deployment requirements.
 
-Create a Shortcut named **ChatGPT Intelligence Bridge**:
+## Privacy and limitations
 
-1. **Dictate Text** → save as `UserRequest`.
-2. **Use Model** → select Qwen if available, otherwise an iOS-exposed on-device model; use `shortcuts/local-model-prompt.txt` and save as `LocalResult`.
-3. **Get Contents of URL** → POST to `https://YOUR-HOST.example/v1/bridge`, with JSON body keys `text`, `local_result`, and `session_id`; set `Content-Type: application/json` and `Authorization: Bearer YOUR_BRIDGE_TOKEN`.
-4. Extract `spoken_text` from the response.
-5. **Speak Text** using that value.
+- The default Shortcut sends no prompt to a CIB server.
+- No CIB conversation history is stored.
+- Model processing location is determined by the selected **On-Device** option; do not assume cloud and on-device choices are equivalent.
+- Local models may not answer requests requiring live web information or remote actions.
+- The `NEED_CLOUD` branch is intentionally a notice, not an automatic cloud handoff.
+- Do not send passwords, authentication codes, or other secrets to an AI model.
 
-Insert Shortcuts variables with the variable picker rather than typing their names as literal strings. Siri confirmations and privacy prompts remain controlled by iOS.
+## Project status
 
-## Behaviour and limitations
-
-- A normal local answer is returned without calling OpenAI.
-- Only the `NEED_CLOUD` prefix triggers cloud fallback.
-- The service uses `/v1/responses`.
-- It does not call private Siri or Apple Intelligence frameworks.
-- It cannot bypass iOS permission prompts or privacy indicators.
-- Do not send passwords, authentication codes, financial secrets or sensitive personal data to the cloud.
-- The server is stateless and does not persist conversation history or log prompt contents.
-
-## Shared rate limiting
-
-The default limiter stores counters in process memory and is suitable only for a single server process. For multiple instances, inject a shared implementation:
-
-- Implement `AtomicRateLimitStore.increment(key, windowMs)`.
-- The backend operation must atomically increment the counter and establish the expiry on the first write; return `{ count, resetAt }`, where `resetAt` is an absolute Unix timestamp in milliseconds.
-- Do not implement this as separate read, increment and expiry calls: concurrent requests could exceed the configured limit.
-- Use the provider-neutral adapter and inject it through `createBridgeServer({ rateLimiter })`.
-- The adapter hashes the client key before passing it to storage. The storage provider, credentials, connection lifecycle and availability remain the responsibility of the hosting application.
-
-No Redis, database or other storage vendor is bundled or required. If the shared store fails, the HTTP service returns a generic 503 response; it does not silently fall back to a per-instance limiter.
-
-## Trusted reverse proxies
-
-By default, the service uses the TCP peer address for rate-limit identity and ignores `X-Forwarded-For`. This prevents arbitrary clients from choosing their own rate-limit identity.
-
-If the service is reachable only through a reverse proxy, explicitly configure the proxy's exact IP addresses or CIDR ranges when creating the server:
-
-```ts
-const server = createBridgeServer({
-  trustedProxies: ["10.20.0.10/32", "2001:db8:1234::/48"]
-});
-```
-
-Only requests whose direct TCP peer matches this allow-list can use `X-Forwarded-For`. The service walks the forwarded chain from right to left, skipping trusted proxy hops and selecting the first untrusted address. Invalid chains and chains longer than 20 hops fall back to the TCP peer. Do not add client-controlled networks or broad ranges to `trustedProxies`; configure the actual proxy egress addresses and ensure the application is not directly reachable around that proxy.
-
-## Portable container deployment
-
-The repository includes an OCI-compatible multi-stage `Dockerfile` and a deployment contract in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). The image runs as the unprivileged Node.js user, contains only the compiled service, and exposes the host-provided `PORT` (default 3000). Its health check calls `/health`.
-
-This keeps the runtime portable across container-capable hosts. No hosting vendor has been selected and no live service has been deployed. Review the deployment contract before connecting a public hostname, especially its single-instance rate-limit and trusted-proxy requirements.
-
-## GitHub Actions runtime assessment
-
-GitHub Actions remains the CIB's CI/build automation environment, not its live HTTPS request server. A workflow-dispatch design would require a separate authentication, request/response, privacy, and retention model. See [docs/GITHUB_ACTIONS_RUNTIME_ASSESSMENT.md](docs/GITHUB_ACTIONS_RUNTIME_ASSESSMENT.md) before considering that alternative.
+- The original `main` branch remains preserved.
+- Implementation changes are maintained on `implementation/v1.0.1-foundation`.
+- Pull request #1 remains a draft and has not been merged.
+- No hosting vendor has been selected, no paid service has been enabled, and no deployment has been performed.
